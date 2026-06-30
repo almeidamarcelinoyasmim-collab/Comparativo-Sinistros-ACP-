@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Comparativo de Sinistros — Frota 2024–2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0A1119; --bg-2:#0D1722; --surface:#101B29; --surface-2:#15263A;
+    --border:#1F3147; --border-soft:#182536;
+    --text:#EAF1F8; --text-dim:#8CA0B8; --text-faint:#566A82;
+    --orcamento:#5B8DEF; --franquia:#F2A93C; --indeniz:#34D7B5;
+    --danger:#F2545B; --warn:#F2A93C; --ok:#34D7B5; --muted:#5C7186;
+    --radius:12px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:radial-gradient(1200px 500px at 15% -10%, #122035 0%, var(--bg) 55%);color:var(--text);font-family:'IBM Plex Sans',sans-serif;-webkit-font-smoothing:antialiased;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .wrap{max-width:1360px;margin:0 auto;padding:28px 26px 70px;}
+
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:22px;border-bottom:1px solid var(--border);padding-bottom:20px;flex-wrap:wrap;}
+  .htitle .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-faint);display:flex;align-items:center;gap:8px;}
+  .htitle .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--indeniz);box-shadow:0 0 0 3px rgba(52,215,181,.15);}
+  h1{font-size:25px;margin:4px 0 4px;font-weight:700;letter-spacing:-.01em;}
+  .sub{color:var(--text-dim);font-size:13.5px;max-width:640px;line-height:1.5;}
+  .asof{text-align:right;font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--text-faint);}
+  .asof b{color:var(--text-dim);display:block;font-size:13px;margin-bottom:2px;}
+
+  .note{margin:16px 0 0;background:rgba(242,169,60,.07);border:1px solid rgba(242,169,60,.28);border-radius:var(--radius);padding:10px 14px;font-size:12.5px;color:#E8C98A;line-height:1.5;display:flex;gap:9px;align-items:flex-start;}
+  .note svg{flex:none;margin-top:1px;}
+
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0 20px;position:sticky;top:0;z-index:5;background:linear-gradient(180deg, var(--bg) 70%, transparent);padding:8px 0;}
+  .seg{display:flex;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:3px;gap:2px;}
+  .seg button{background:transparent;border:none;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:12.5px;padding:7px 13px;border-radius:6px;cursor:pointer;transition:.15s;}
+  .seg button.active{background:var(--surface-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--border);}
+  .seg button:hover:not(.active){color:var(--text);}
+  .chiprow{display:flex;flex-wrap:wrap;gap:8px;}
+  .chip{border:1px solid var(--border);background:var(--surface);color:var(--text-dim);font-size:12px;padding:6px 12px;border-radius:999px;cursor:pointer;transition:.15s;font-family:'IBM Plex Mono',monospace;}
+  .chip.active{background:var(--surface-2);color:var(--text);border-color:#33506f;}
+  .spacer{flex:1;}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px;}
+  .kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:17px 18px 15px;position:relative;overflow:hidden;}
+  .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,var(--orcamento));}
+  .kpi .toprow{display:flex;justify-content:space-between;align-items:flex-start;}
+  .kpi .label{font-size:11px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.08em;font-family:'IBM Plex Mono',monospace;}
+  .kpi .delta{font-size:11px;font-family:'IBM Plex Mono',monospace;padding:2px 7px;border-radius:999px;white-space:nowrap;}
+  .delta.up{background:rgba(242,84,91,.12);color:var(--danger);}
+  .delta.down{background:rgba(52,215,181,.12);color:var(--indeniz);}
+  .delta.flat{background:rgba(92,113,134,.15);color:var(--text-dim);}
+  .kpi .value{font-size:24px;font-weight:600;margin-top:9px;letter-spacing:-.01em;}
+  .kpi .sub{font-size:11.5px;color:var(--text-dim);margin-top:4px;}
+
+  .row{display:grid;gap:14px;margin-bottom:14px;}
+  .row.r-2-1{grid-template-columns:1.6fr 1fr;}
+  .row.r-1-1{grid-template-columns:1fr 1fr;}
+  .row.r-3{grid-template-columns:1fr 1fr 1fr;}
+
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 19px 14px;}
+  .panel .phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;flex-wrap:wrap;gap:8px;}
+  .panel h3{margin:0;font-size:14px;font-weight:600;}
+  .panel .ph-sub{font-size:11.5px;color:var(--text-faint);margin-bottom:12px;}
+  .tabs-mini{display:flex;gap:4px;background:var(--bg-2);border:1px solid var(--border-soft);border-radius:7px;padding:2px;}
+  .tabs-mini button{background:transparent;border:none;color:var(--text-faint);font-family:'IBM Plex Mono',monospace;font-size:10.8px;padding:4px 9px;border-radius:5px;cursor:pointer;}
+  .tabs-mini button.active{background:var(--surface-2);color:var(--text);}
+
+  .chart-box{position:relative;height:260px;}
+  .chart-box.tall{height:300px;}
+  .chart-box.short{height:220px;}
+
+  .ratio-wrap{display:flex;align-items:center;gap:18px;}
+  .ratio-num{flex:none;}
+  .ratio-num .big{font-size:30px;font-weight:700;font-family:'IBM Plex Mono',monospace;}
+  .ratio-num .lbl{font-size:11px;color:var(--text-faint);margin-top:2px;}
+  .ratio-legend{font-size:12px;color:var(--text-dim);line-height:1.9;}
+  .ratio-legend .legend-dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px;}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  thead th{text-align:left;color:var(--text-faint);font-weight:500;font-size:10.7px;text-transform:uppercase;letter-spacing:.05em;padding:8px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);}
+  tbody td{padding:8px 10px;border-bottom:1px solid #16223255;color:var(--text-dim);}
+  tbody tr:hover td{background:var(--surface-2);color:var(--text);}
+  .num{font-family:'IBM Plex Mono',monospace;text-align:right;color:var(--text);}
+  .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.3px;font-family:'IBM Plex Mono',monospace;}
+  .tag.fin{background:rgba(52,215,181,.12);color:var(--ok);}
+  .tag.and{background:rgba(242,169,60,.12);color:var(--warn);}
+  .tag.neg{background:rgba(242,84,91,.12);color:var(--danger);}
+  .tag.nap{background:rgba(92,113,134,.18);color:var(--text-dim);}
+  .tbl-wrap{max-height:380px;overflow:auto;}
+
+  footer{margin-top:24px;color:var(--text-faint);font-size:11px;text-align:center;}
+
+  @media (max-width:980px){
+    .kpis{grid-template-columns:repeat(2,1fr);}
+    .row.r-2-1, .row.r-1-1, .row.r-3{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="htitle">
+      <div class="eyebrow"><span class="dot"></span>Gestão de Frota · Painel de Sinistros</div>
+      <h1>Comparativo de Sinistros 2024 → 2026</h1>
+      <div class="sub">Indenizações recebidas, franquias pagas e orçamentos de sinistro, por ano, tipo de ocorrência, status e equipamento.</div>
+    </div>
+    <div class="asof"><b id="asofCount">—</b>sinistros na base · 2024–2026</div>
+  </header>
+
+  <div class="note">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E8C98A" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="13"/><circle cx="12" cy="16.5" r=".6" fill="#E8C98A"/></svg>
+    <span><strong>Sobre 2024:</strong> a base original não separa franquia de indenização nesse ano — só o valor total do sinistro (Orçamento) está preenchido. Os gráficos de franquia/indenização aparecem zerados para 2024; use "Orçamento" como referência de exposição daquele ano.</span>
+  </div>
+
+  <div class="controls">
+    <div class="seg" id="yearSeg">
+      <button data-y="all" class="active">Todos</button>
+      <button data-y="2024">2024</button>
+      <button data-y="2025">2025</button>
+      <button data-y="2026">2026</button>
+    </div>
+    <div class="chiprow" id="tipoChips"></div>
+    <div class="spacer"></div>
+  </div>
+
+  <div class="kpis" id="kpiRow"></div>
+
+  <div class="row r-2-1">
+    <div class="panel">
+      <div class="phead">
+        <h3>Evolução mensal</h3>
+        <div class="tabs-mini" id="trendMetricTabs">
+          <button data-m="orcamento" class="active">Orçamento</button>
+          <button data-m="franquia">Franquia</button>
+          <button data-m="indenizacao">Indenização</button>
+        </div>
+      </div>
+      <div class="ph-sub">Sobreposição de 2024, 2025 e 2026 mês a mês</div>
+      <div class="chart-box tall"><canvas id="chartTrend"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>Orçamento · Franquia · Indenização por ano</h3>
+      <div class="ph-sub">Totais em R$, comparação ano a ano</div>
+      <div class="chart-box tall"><canvas id="chartYear"></canvas></div>
+    </div>
+  </div>
+
+  <div class="row r-3">
+    <div class="panel">
+      <h3>Sinistros por tipo</h3>
+      <div class="ph-sub">Distribuição da seleção atual</div>
+      <div class="chart-box short"><canvas id="chartTipoDonut"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>Taxa de indenização</h3>
+      <div class="ph-sub">Indenização recebida vs. orçamento do sinistro</div>
+      <div class="ratio-wrap">
+        <div class="chart-box short ratio-num" style="width:140px;height:140px;"><canvas id="chartRatio"></canvas></div>
+        <div class="ratio-legend" id="ratioLegend"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Status de regulação</h3>
+      <div class="ph-sub">Finalizado, em andamento, negado, não aplicável</div>
+      <div class="chart-box short"><canvas id="chartStatus"></canvas></div>
+    </div>
+  </div>
+
+  <div class="row r-1-1">
+    <div class="panel">
+      <h3>Top equipamentos por valor de sinistro</h3>
+      <div class="ph-sub">Soma do orçamento, maiores exposições</div>
+      <div class="chart-box"><canvas id="chartTopEquip"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>Exposição por polo</h3>
+      <div class="ph-sub">Soma do orçamento por polo</div>
+      <div class="chart-box"><canvas id="chartTopPolo"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Detalhamento dos sinistros</h3>
+    <div class="ph-sub" id="tblCount">—</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Ano</th><th>Mês</th><th>Equipamento</th><th>Polo</th><th>Ocorrência</th><th>Tipo</th>
+          <th style="text-align:right">Orçamento</th><th style="text-align:right">Franquia</th><th style="text-align:right">Indenização</th><th>Status</th>
+        </tr></thead>
+        <tbody id="tblBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>Fonte: COmparativo.xlsx · Ano/mês atribuídos pela data do sinistro ou abertura de processo</footer>
+</div>
+
+<script>
+const RECORDS = [{"item": "Colheitadeira", "equipamento": "COLHEITADEIRA JD S760", "polo": "MA", "ano": 2026, "mes": 2, "data": "2026-02-24", "ocorrencia": "INCENDIO PARCIAL", "tipo": "Incêndio", "subtipo": "Parcial", "orcamento": 427741.06000000006, "franquia": 106935.26500000001, "indenizacao": 320805.79500000004, "status": "Finalizado"}, {"item": "Ônibus", "equipamento": "ÔNIBUS 15.190 EOD", "polo": "TS", "ano": 2026, "mes": 3, "data": "2026-03-09", "ocorrencia": "COLISÃO PARCIAL", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": null, "franquia": null, "indenizacao": null, "status": "Não Aplicável"}, {"item": "Caminhão ", "equipamento": "AXOR 3344 S", "polo": "ED", "ano": 2026, "mes": 3, "data": "2026-03-10", "ocorrencia": "COLISÃO PARCIAL", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": null, "franquia": null, "indenizacao": null, "status": "Não Aplicável"}, {"item": "Distribuidor de Nutrientes ", "equipamento": "AUTOPROPELIDO M4040DN", "polo": "MA", "ano": 2026, "mes": 3, "data": "2026-03-19", "ocorrencia": "COLISÃO PARCIAL", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 237416.15, "franquia": 23741.615, "indenizacao": 213674.535, "status": "Finalizado"}, {"item": "Trator", "equipamento": "TRATOR BH 194 4X4", "polo": "TS", "ano": 2026, "mes": 4, "data": "2026-04-06", "ocorrencia": "COLISÃO PARCIAL", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 201328.0, "franquia": 20132.800000000003, "indenizacao": 181195.2, "status": "Finalizado"}, {"item": "Trator", "equipamento": "TRATOR BH 194 4X4", "polo": "CV", "ano": 2026, "mes": 5, "data": "2026-05-03", "ocorrencia": "COLISÃO PARCIAL", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 61831.07, "franquia": 6183.107, "indenizacao": 55647.963, "status": "Em Andamento"}, {"item": "Caminhão ", "equipamento": "CAMINHÃO VW 26280 CRM 6X4", "polo": "ED", "ano": 2026, "mes": 5, "data": "2026-05-29", "ocorrencia": "INCENDIO TOTAL", "tipo": "Incêndio", "subtipo": "Total", "orcamento": 509826.0, "franquia": null, "indenizacao": null, "status": "Em Andamento"}, {"item": "", "equipamento": "IMPLEMENTO CAMINHÃO VW 26280", "polo": "ED", "ano": 2026, "mes": 5, "data": "2026-05-29", "ocorrencia": "INDENDIO PARCIAL", "tipo": "Outros", "subtipo": "Parcial", "orcamento": null, "franquia": 23000.0, "indenizacao": null, "status": "Em Andamento"}, {"item": "Trator", "equipamento": "TRATOR BH 180 4X4", "polo": "TS", "ano": 2026, "mes": 5, "data": "2026-05-28", "ocorrencia": "INCENDIO TOTAL", "tipo": "Incêndio", "subtipo": "Total", "orcamento": null, "franquia": null, "indenizacao": null, "status": "Em Andamento"}, {"item": "Trator", "equipamento": "Trator John Deere 8400R", "polo": "MA", "ano": 2025, "mes": 3, "data": "2025-03-11", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 110365.55, "franquia": 18100.0, "indenizacao": 92265.55, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "COLHEDORA CANA A9900 - BR", "polo": "BR", "ano": 2025, "mes": 8, "data": "2025-08-23", "ocorrencia": "Incendio Parcial", "tipo": "Incêndio", "subtipo": "Parcial", "orcamento": 753293.84, "franquia": 188323.46, "indenizacao": 564970.38, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "Caminhão MB Arocs", "polo": "NA", "ano": 2025, "mes": 9, "data": "2025-09-04", "ocorrencia": "Colisão Total", "tipo": "Colisão", "subtipo": "Total", "orcamento": 803392.0, "franquia": null, "indenizacao": 803392.0, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "COLHEDORA CANA A9900", "polo": "BR", "ano": 2025, "mes": 9, "data": "2025-09-10", "ocorrencia": "Incendio Parcial", "tipo": "Incêndio", "subtipo": "Parcial", "orcamento": 180585.93, "franquia": 48000.0, "indenizacao": 132585.93, "status": "Finalizado"}, {"item": "Trator", "equipamento": "TRATOR BH 194 4X4", "polo": "BR", "ano": 2025, "mes": 9, "data": "2025-09-26", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 123858.21, "franquia": 12385.821000000002, "indenizacao": 111472.38900000001, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "COLHEDORA CANA CH 570", "polo": "RB", "ano": 2025, "mes": 7, "data": "2025-07-31", "ocorrencia": "Incendio Parcial", "tipo": "Incêndio", "subtipo": "Parcial", "orcamento": 159213.0, "franquia": 39803.25, "indenizacao": 119409.75, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "Caminhão MB Axor", "polo": "MA", "ano": 2025, "mes": 1, "data": "2025-01-29", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 77502.03, "franquia": 43502.8, "indenizacao": 33999.229999999996, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "Caminhão VW", "polo": "MA", "ano": 2025, "mes": 1, "data": "2025-01-25", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 177175.85, "franquia": 51788.0, "indenizacao": 125387.85, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "Caminhão MB Axor", "polo": "NA", "ano": 2025, "mes": 1, "data": "2025-01-05", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 124663.52, "franquia": 43502.8, "indenizacao": 81160.72, "status": "Finalizado"}, {"item": "Trator", "equipamento": "Trator John Deere 8400R", "polo": "MA", "ano": 2025, "mes": 3, "data": "2025-03-11", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 213158.69999999998, "franquia": 21315.87, "indenizacao": 191842.83, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "CAMINHAO VW 9170", "polo": "NA", "ano": 2025, "mes": 8, "data": "2025-08-16", "ocorrencia": "Incendio Parcial", "tipo": "Incêndio", "subtipo": "Parcial", "orcamento": 90568.33, "franquia": 0.0, "indenizacao": 90568.33, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "AXOR 3344 S", "polo": "NA", "ano": 2025, "mes": 8, "data": "2025-08-22", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 78331.57, "franquia": 25373.0, "indenizacao": 52958.57000000001, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "Caminhão VW", "polo": "NA", "ano": 2025, "mes": 4, "data": "2025-04-12", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 249303.3, "franquia": 57466.2, "indenizacao": 191837.09999999998, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "COLHEDORA CANA A9900", "polo": "ED", "ano": 2025, "mes": 9, "data": "2025-09-06", "ocorrencia": "Incendio Total", "tipo": "Incêndio", "subtipo": "Total", "orcamento": 1112600.0, "franquia": 278150.0, "indenizacao": 834450.0, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "COLHEDORA CANA A8810", "polo": "BR", "ano": 2025, "mes": 9, "data": "2025-09-25", "ocorrencia": "Incendio Total", "tipo": "Incêndio", "subtipo": "Total", "orcamento": 717229.73, "franquia": 179307.43, "indenizacao": 537922.3, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "COLHEDORA CANA CH 570", "polo": "NA", "ano": 2025, "mes": 10, "data": "2025-10-08", "ocorrencia": "Incendio Total", "tipo": "Incêndio", "subtipo": "Total", "orcamento": 1650000.0, "franquia": 0.0, "indenizacao": 1650000.0, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "COLHEDORA CANA A9900", "polo": "ED", "ano": 2025, "mes": 10, "data": "2025-10-16", "ocorrencia": "Incendio Parcial", "tipo": "Incêndio", "subtipo": "Parcial", "orcamento": 82959.07, "franquia": 54000.0, "indenizacao": 28959.070000000007, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "CAMINHÃO AROCS 3351S 6x4", "polo": "NA", "ano": 2025, "mes": 11, "data": "2025-11-12", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 328628.4, "franquia": 25581.12, "indenizacao": 303047.28, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "COLHEDORA CANA A8810", "polo": "TS", "ano": 2025, "mes": 11, "data": "2025-11-28", "ocorrencia": "Incendio Total", "tipo": "Incêndio", "subtipo": "Total", "orcamento": 545000.0, "franquia": 136250.0, "indenizacao": 408750.0, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "Caminhão VW 9.170", "polo": "RB", "ano": 2024, "mes": 8, "data": "2024-08-05", "ocorrencia": "Incendio Parcial", "tipo": "Incêndio", "subtipo": "Parcial", "orcamento": null, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "Caminhão VW 27.260", "polo": "NA", "ano": 2024, "mes": 6, "data": "2024-06-20", "ocorrencia": "Incendio Total", "tipo": "Incêndio", "subtipo": "Total", "orcamento": 720417.0, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "Colhedora  John Deere", "polo": "RB", "ano": 2024, "mes": 8, "data": "2024-08-20", "ocorrencia": "Incendio Total", "tipo": "Incêndio", "subtipo": "Total", "orcamento": 532500.0, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "Colhedora Case", "polo": "ED", "ano": 2024, "mes": 5, "data": "2024-05-09", "ocorrencia": "Incendio Total", "tipo": "Incêndio", "subtipo": "Total", "orcamento": 1063000.0, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "Colhedora Case", "polo": "CV", "ano": 2024, "mes": 8, "data": "2024-08-29", "ocorrencia": "Incendio Total", "tipo": "Incêndio", "subtipo": "Total", "orcamento": 1018500.0, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Colhedora", "equipamento": "Colhedora Case", "polo": "ED", "ano": 2024, "mes": 6, "data": "2024-06-20", "ocorrencia": "Incendio Total", "tipo": "Incêndio", "subtipo": "Total", "orcamento": 253488.0, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Trator", "equipamento": "Trator Case Farmall", "polo": "CV", "ano": 2024, "mes": 4, "data": "2024-04-16", "ocorrencia": "Furto - PT", "tipo": "Furto/Roubo", "subtipo": "N/A", "orcamento": 324000.0, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Trator", "equipamento": "Trator Valtra BH 194", "polo": "ED", "ano": 2024, "mes": 6, "data": "2024-06-11", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 218422.13, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Trator", "equipamento": "Trator BH 224", "polo": "TS", "ano": 2024, "mes": 10, "data": "2024-10-15", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 125822.65, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Trator", "equipamento": "Trator BH 194", "polo": "BR", "ano": 2024, "mes": 6, "data": "2024-06-14", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": null, "franquia": null, "indenizacao": null, "status": "Negada"}, {"item": "Trator", "equipamento": "Trator Valtra BH 194", "polo": "BR", "ano": 2024, "mes": 9, "data": "2024-09-06", "ocorrencia": "Colisão Parcial", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 48925.13, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Trator", "equipamento": "Trator Magnum 340", "polo": "MA", "ano": 2024, "mes": 9, "data": "2024-09-20", "ocorrencia": "Incendio Total", "tipo": "Incêndio", "subtipo": "Total", "orcamento": null, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Trator", "equipamento": "Trator Valtra T250", "polo": "ED", "ano": 2024, "mes": 7, "data": "2024-07-10", "ocorrencia": "Colisão Parcial", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 16399.36, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Trator", "equipamento": "Trator Magnum 340", "polo": "LC", "ano": 2024, "mes": 9, "data": "2024-09-20", "ocorrencia": "Incendio Total", "tipo": "Incêndio", "subtipo": "Total", "orcamento": null, "franquia": null, "indenizacao": null, "status": "Negada"}, {"item": "Trator", "equipamento": "Trator Valtra T250", "polo": "RB", "ano": 2024, "mes": 8, "data": "2024-08-14", "ocorrencia": "Incendio Parcial", "tipo": "Incêndio", "subtipo": "Parcial", "orcamento": 23145.08, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "Caminhão MB Axor", "polo": "NA", "ano": 2024, "mes": 2, "data": "2024-02-11", "ocorrencia": "Colisão Parcial", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": null, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "Caminhão AROCS 3351S/33 6X4", "polo": "NA", "ano": 2024, "mes": 11, "data": "2024-11-07", "ocorrencia": "Colisão Parcial", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": null, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Caminhão ", "equipamento": "Caminhão VW 27.260", "polo": "BR", "ano": 2024, "mes": 11, "data": "2024-11-08", "ocorrencia": "Colisão Parcial", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": null, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Pulverizador ", "equipamento": "Pulverizador Patriot", "polo": "MA", "ano": 2024, "mes": 5, "data": "2024-05-21", "ocorrencia": "Colisão Total ", "tipo": "Colisão", "subtipo": "Total", "orcamento": 798959.89, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Commander", "equipamento": "Commander Limited TD270", "polo": "RAO", "ano": 2024, "mes": 12, "data": "2024-12-18", "ocorrencia": "Colisão Parcial", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 17859.6, "franquia": null, "indenizacao": null, "status": "Finalizado"}, {"item": "Trator", "equipamento": "Trator VALTRA BH194", "polo": "MS", "ano": 2024, "mes": 12, "data": "2024-12-13", "ocorrencia": "Colisão Parcial ", "tipo": "Colisão", "subtipo": "Parcial", "orcamento": 104263.51, "franquia": null, "indenizacao": null, "status": "Não Informado"}];
+const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+
+const fmt = n => n==null ? '—' : 'R$ ' + n.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
+const fmtPct = n => n==null ? '—' : n.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+
+const COLORS = {orcamento:'#5B8DEF', franquia:'#F2A93C', indenizacao:'#34D7B5'};
+const YEAR_COLORS = {2024:'#7C8DA6', 2025:'#5B8DEF', 2026:'#34D7B5'};
+const TIPO_COLORS = {'Incêndio':'#F2545B','Colisão':'#5B8DEF','Furto/Roubo':'#F2A93C','Outros':'#5C7186'};
+const STATUS_COLORS = {'Finalizado':'#34D7B5','Em Andamento':'#F2A93C','Negada':'#F2545B','Não Aplicável':'#5C7186','Não Informado':'#3a4d63'};
+
+let state = {year:'all', tipos:new Set(['Incêndio','Colisão','Furto/Roubo','Outros']), trendMetric:'orcamento'};
+
+document.getElementById('asofCount').textContent = RECORDS.length;
+
+const tipos = ['Incêndio','Colisão','Furto/Roubo','Outros'];
+const chipRow = document.getElementById('tipoChips');
+tipos.forEach(t=>{
+  const b = document.createElement('button');
+  b.className='chip active'; b.textContent=t; b.dataset.t=t;
+  b.onclick=()=>{ state.tipos.has(t) ? state.tipos.delete(t) : state.tipos.add(t); b.classList.toggle('active'); render(); };
+  chipRow.appendChild(b);
+});
+
+document.getElementById('yearSeg').addEventListener('click', e=>{
+  if(e.target.tagName!=='BUTTON') return;
+  [...e.target.parentElement.children].forEach(c=>c.classList.remove('active'));
+  e.target.classList.add('active');
+  state.year = e.target.dataset.y;
+  render();
+});
+
+document.getElementById('trendMetricTabs').addEventListener('click', e=>{
+  if(e.target.tagName!=='BUTTON') return;
+  [...e.target.parentElement.children].forEach(c=>c.classList.remove('active'));
+  e.target.classList.add('active');
+  state.trendMetric = e.target.dataset.m;
+  renderTrend();
+});
+
+function filtered(){
+  return RECORDS.filter(r => (state.year==='all' || r.ano==+state.year) && state.tipos.has(r.tipo));
+}
+function sumDefined(arr,key){ return arr.reduce((a,r)=> r[key]!=null ? a+r[key] : a, 0); }
+function countDefined(arr,key){ return arr.filter(r=>r[key]!=null).length; }
+
+let charts = {};
+function destroy(id){ if(charts[id]){ charts[id].destroy(); } }
+
+function render(){
+  const data = filtered();
+  renderKpis(data);
+  renderTrend();
+  renderYearChart();
+  renderDonut(data);
+  renderRatio(data);
+  renderStatus();
+  renderTopEquip(data);
+  renderTopPolo(data);
+  renderTable(data);
+}
+
+function deltaBadge(curr, prev){
+  if(prev==null || prev===0 || curr==null) return '';
+  const pct = ((curr-prev)/Math.abs(prev))*100;
+  const cls = pct>0.5 ? 'up' : pct<-0.5 ? 'down' : 'flat';
+  const arrow = pct>0.5 ? '▲' : pct<-0.5 ? '▼' : '•';
+  return `<span class="delta ${cls}">${arrow} ${Math.abs(pct).toFixed(0)}% vs ${state.year-1}</span>`;
+}
+
+function renderKpis(data){
+  const orc = sumDefined(data,'orcamento');
+  const fr = sumDefined(data,'franquia');
+  const ind = sumDefined(data,'indenizacao');
+  const qtd = data.length;
+
+  let deltas = {qtd:'', orc:'', fr:'', ind:''};
+  if(state.year!=='all'){
+    const prevY = +state.year - 1;
+    const prevData = RECORDS.filter(r=>r.ano===prevY && state.tipos.has(r.tipo));
+    deltas.qtd = deltaBadge(qtd, prevData.length);
+    deltas.orc = deltaBadge(orc, sumDefined(prevData,'orcamento'));
+    deltas.fr = (prevY>=2025) ? deltaBadge(fr, sumDefined(prevData,'franquia')) : '';
+    deltas.ind = (prevY>=2025) ? deltaBadge(ind, sumDefined(prevData,'indenizacao')) : '';
+  }
+
+  const kpis = [
+    {label:'Sinistros', value: qtd, sub: state.year==='all' ? '2024–2026' : 'Ano de '+state.year, color:'var(--orcamento)', delta:deltas.qtd},
+    {label:'Orçamento total', value: fmt(orc), sub: 'valor total dos sinistros', color:'var(--orcamento)', delta:deltas.orc},
+    {label:'Franquia paga', value: fmt(fr), sub: countDefined(data,'franquia')+' sinistros com franquia informada', color:'var(--franquia)', delta:deltas.fr},
+    {label:'Indenização recebida', value: fmt(ind), sub: countDefined(data,'indenizacao')+' sinistros com indenização informada', color:'var(--indeniz)', delta:deltas.ind},
+  ];
+  document.getElementById('kpiRow').innerHTML = kpis.map(k=>`
+    <div class="kpi" style="--accent:${k.color}">
+      <div class="toprow"><div class="label">${k.label}</div>${k.delta}</div>
+      <div class="value mono">${k.value}</div>
+      <div class="sub">${k.sub}</div>
+    </div>`).join('');
+}
+
+function renderTrend(){
+  destroy('t');
+  const years=[2024,2025,2026];
+  const metric = state.trendMetric;
+  const datasets = years.map(y=>({
+    label:String(y), borderColor:YEAR_COLORS[y], backgroundColor:YEAR_COLORS[y]+'22',
+    borderWidth:2.4, tension:.35, pointRadius:3, pointBackgroundColor:YEAR_COLORS[y], fill:false,
+    data: Array.from({length:12},(_, mi)=> {
+      const recs = RECORDS.filter(r=>r.ano===y && r.mes===mi+1 && state.tipos.has(r.tipo));
+      return recs.length ? sumDefined(recs, metric) : null;
+    })
+  }));
+  charts.t = new Chart(document.getElementById('chartTrend'), {
+    type:'line',
+    data:{ labels: MESES, datasets },
+    options:{
+      responsive:true, maintainAspectRatio:false, spanGaps:true,
+      plugins:{ legend:{position:'bottom', labels:{color:'#8CA0B8', font:{family:"IBM Plex Mono",size:11}, boxWidth:10, padding:14}},
+                tooltip:{ callbacks:{ label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.parsed.y)}` } } },
+      scales:{ x:{grid:{color:'#16223a'}, ticks:{color:'#8CA0B8', font:{family:"IBM Plex Mono",size:10.5}}},
+               y:{grid:{color:'#16223a'}, ticks:{color:'#8CA0B8', font:{family:"IBM Plex Mono",size:10.5},
+                    callback:v=> v>=1e6?(v/1e6)+'M': v>=1e3?(v/1e3)+'k':v}} }
+    }
+  });
+}
+
+function renderYearChart(){
+  destroy('y');
+  const years=[2024,2025,2026];
+  const ds = (key,color,label)=>({
+    label, backgroundColor:color, borderRadius:4, maxBarThickness:30,
+    data: years.map(y=> sumDefined(RECORDS.filter(r=>r.ano===y && state.tipos.has(r.tipo)), key))
+  });
+  charts.y = new Chart(document.getElementById('chartYear'), {
+    type:'bar',
+    data:{ labels:years, datasets:[ds('orcamento',COLORS.orcamento,'Orçamento'), ds('franquia',COLORS.franquia,'Franquia'), ds('indenizacao',COLORS.indenizacao,'Indenização')]},
+    options: baseOpts(true)
+  });
+}
+
+function renderDonut(data){
+  destroy('d');
+  const counts = {}; tipos.forEach(t=>counts[t]=0);
+  data.forEach(r=>counts[r.tipo]=(counts[r.tipo]||0)+1);
+  const labels = tipos.filter(t=>counts[t]>0);
+  charts.d = new Chart(document.getElementById('chartTipoDonut'), {
+    type:'doughnut',
+    data:{ labels, datasets:[{ data: labels.map(t=>counts[t]), backgroundColor: labels.map(t=>TIPO_COLORS[t]), borderColor:'#101B29', borderWidth:2 }]},
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'62%',
+      plugins:{ legend:{position:'bottom', labels:{color:'#8CA0B8', font:{family:"IBM Plex Mono",size:11}, boxWidth:9, padding:10}}}}
+  });
+}
+
+function renderRatio(data){
+  destroy('r');
+  const orc = sumDefined(data.filter(r=>r.indenizacao!=null && r.orcamento!=null),'orcamento');
+  const ind = sumDefined(data.filter(r=>r.indenizacao!=null && r.orcamento!=null),'indenizacao');
+  const pct = orc>0 ? (ind/orc*100) : 0;
+  charts.r = new Chart(document.getElementById('chartRatio'), {
+    type:'doughnut',
+    data:{ datasets:[{ data:[pct, Math.max(0,100-pct)], backgroundColor:['#34D7B5','#1c2c40'], borderWidth:0 }]},
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'74%', plugins:{legend:{display:false}, tooltip:{enabled:false}} }
+  });
+  document.getElementById('ratioLegend').innerHTML = `
+    <div class="big mono" style="font-size:22px;">${fmtPct(pct)}</div>
+    <div style="margin-top:6px;"><span class="legend-dot" style="background:#34D7B5"></span>Indenizado: ${fmt(ind)}</div>
+    <div><span class="legend-dot" style="background:#1c2c40;border:1px solid #2a3c54"></span>Diferença/franquia: ${fmt(orc-ind)}</div>
+    <div style="color:var(--text-faint);font-size:11px;margin-top:4px;">Base: sinistros com franquia/indenização informadas (2025–2026)</div>`;
+}
+
+function renderStatus(){
+  destroy('s');
+  const years=[2024,2025,2026];
+  const statuses = ['Finalizado','Em Andamento','Negada','Não Aplicável','Não Informado'];
+  const dsAll = statuses.map(st=>({
+      label:st, backgroundColor:STATUS_COLORS[st], stack:'s', maxBarThickness:30,
+      data: years.map(y=> RECORDS.filter(r=>r.ano===y && r.status===st && state.tipos.has(r.tipo)).length)
+  })).filter(ds=>ds.data.some(v=>v>0));
+  charts.s = new Chart(document.getElementById('chartStatus'), {
+    type:'bar', data:{ labels:years, datasets:dsAll }, options: baseOpts(false, true)
+  });
+}
+
+function renderTopEquip(data){
+  destroy('e');
+  const map = {};
+  data.forEach(r=>{ if(r.orcamento!=null){ map[r.equipamento] = (map[r.equipamento]||0)+r.orcamento; } });
+  const top = Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,7);
+  charts.e = new Chart(document.getElementById('chartTopEquip'), {
+    type:'bar',
+    data:{ labels: top.map(t=>t[0].length>26?t[0].slice(0,26)+'…':t[0]), datasets:[{ data: top.map(t=>t[1]), backgroundColor:'#5B8DEF', borderRadius:4, maxBarThickness:18 }]},
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>' '+fmt(ctx.parsed.x)}}},
+      scales:{ x:{grid:{color:'#16223a'}, ticks:{color:'#8CA0B8', font:{family:"IBM Plex Mono",size:10.5}, callback:v=>v>=1e6?(v/1e6)+'M':v>=1e3?(v/1e3)+'k':v}},
+               y:{grid:{display:false}, ticks:{color:'#8CA0B8', font:{family:"IBM Plex Sans",size:11}}} } }
+  });
+}
+
+function renderTopPolo(data){
+  destroy('p');
+  const map = {};
+  data.forEach(r=>{ if(r.orcamento!=null && r.polo){ map[r.polo] = (map[r.polo]||0)+r.orcamento; } });
+  const top = Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  charts.p = new Chart(document.getElementById('chartTopPolo'), {
+    type:'bar',
+    data:{ labels: top.map(t=>t[0]), datasets:[{ data: top.map(t=>t[1]), backgroundColor:'#F2A93C', borderRadius:4, maxBarThickness:18 }]},
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>' '+fmt(ctx.parsed.x)}}},
+      scales:{ x:{grid:{color:'#16223a'}, ticks:{color:'#8CA0B8', font:{family:"IBM Plex Mono",size:10.5}, callback:v=>v>=1e6?(v/1e6)+'M':v>=1e3?(v/1e3)+'k':v}},
+               y:{grid:{display:false}, ticks:{color:'#8CA0B8', font:{family:"IBM Plex Sans",size:11}}} } }
+  });
+}
+
+function baseOpts(currency, stacked){
+  return {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{position:'bottom', labels:{color:'#8CA0B8', font:{family:"IBM Plex Mono",size:10.8}, boxWidth:10, padding:12}},
+      tooltip:{ callbacks: currency ? { label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.parsed.y)}` } : undefined }
+    },
+    scales:{
+      x:{ stacked: !!stacked, grid:{color:'#16223a'}, ticks:{color:'#8CA0B8', font:{family:"IBM Plex Mono",size:11}} },
+      y:{ stacked: !!stacked, grid:{color:'#16223a'}, ticks:{color:'#8CA0B8', font:{family:"IBM Plex Mono",size:10.5},
+            callback: v => currency ? (v>=1e6? (v/1e6)+'M' : v>=1e3? (v/1e3)+'k' : v) : v } }
+    }
+  };
+}
+
+function statusTag(s){
+  const cls = s==='Finalizado'?'fin': s==='Em Andamento'?'and': s==='Negada'?'neg':'nap';
+  return `<span class="tag ${cls}">${s}</span>`;
+}
+
+function renderTable(data){
+  document.getElementById('tblCount').textContent = data.length + ' sinistro(s) na seleção atual';
+  const sorted = [...data].sort((a,b)=> b.ano-a.ano || b.mes-a.mes);
+  document.getElementById('tblBody').innerHTML = sorted.map(r=>`
+    <tr>
+      <td>${r.ano}</td>
+      <td>${MESES[r.mes-1]}</td>
+      <td>${r.equipamento}</td>
+      <td>${r.polo}</td>
+      <td>${r.ocorrencia}</td>
+      <td>${r.tipo}</td>
+      <td class="num">${fmt(r.orcamento)}</td>
+      <td class="num">${fmt(r.franquia)}</td>
+      <td class="num">${fmt(r.indenizacao)}</td>
+      <td>${statusTag(r.status)}</td>
+    </tr>`).join('');
+}
+
+render();
+</script>
+</body>
+</html>
